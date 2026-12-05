@@ -41,7 +41,7 @@ Defaults for a Brötje boiler with LMS15 and a Czech OZW menu – adjust the pat
 
 ## Support
 
-If the plugin saves you time, you can support its development: *(link follows)*.
+If the plugin saves you time, you can support its development through [GitHub Sponsors](https://github.com/sponsors/lubosstrejcek).
 
 ## License
 
