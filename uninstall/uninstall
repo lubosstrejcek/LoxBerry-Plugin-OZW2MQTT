@@ -1,0 +1,8 @@
+#!/bin/bash
+# Runs as root when the plugin is uninstalled.
+systemctl stop ozw2mqtt.service 2>/dev/null
+systemctl disable ozw2mqtt.service 2>/dev/null
+rm -f /etc/systemd/system/ozw2mqtt.service
+systemctl daemon-reload 2>/dev/null
+echo "<OK> ozw2mqtt service removed"
+exit 0

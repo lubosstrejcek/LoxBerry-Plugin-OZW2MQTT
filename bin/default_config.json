@@ -1,0 +1,40 @@
+{
+ "enabled": true,
+ "loglevel": 6,
+ "ozw672": {"host": "", "protocol": "https", "username": "Administrator", "password": "", "device": "LMS15", "timeout": 15, "retries": 3},
+ "mqtt": {"host": "", "port": 0, "username": "", "password": "", "base_topic": "heating/brotje", "qos": 1},
+ "poll": {"interval": 60, "full_publish_every": 5},
+ "datapoints": {
+  "boiler_temp":       {"path": "Informace/Teplota kotle", "topic": "temps/boiler", "type": "numeric"},
+  "boiler_setpoint":   {"path": "Informace/Žádaná teplota kotle", "topic": "temps/boiler_setpoint", "type": "numeric"},
+  "return_temp":       {"path": "Informace/Teplota zpátečky", "topic": "temps/return", "type": "numeric"},
+  "water_pressure":    {"path": "Informace/Tlak vody", "topic": "pressure", "type": "numeric"},
+  "fault":             {"path": "Informace/Chybové hlášení", "topic": "fault", "type": "code"},
+  "maintenance":       {"path": "Informace/Servisní hlášení", "topic": "maintenance", "type": "code"},
+  "burner_state":      {"path": "Stav zařízení/Stav hořáku", "topic": "burner/state", "type": "enum", "on_if": ["provozu"]},
+  "boiler_state":      {"path": "Stav zařízení/Kotel - stav", "topic": "boiler/state", "type": "enum"},
+  "hc1_state":         {"path": "Stav zařízení/TO1 - stav", "topic": "hc1/state", "type": "enum"},
+  "dhw_state":         {"path": "Stav zařízení/TV - stav", "topic": "dhw/state", "type": "enum"},
+  "modulation":        {"path": "Diagnostika zdroje/Modulace hořáku", "topic": "burner/modulation", "type": "numeric"},
+  "burner_hours":      {"path": "Diagnostika zdroje/Provozní hodiny hořáku stupně 1", "topic": "stats/burner_hours", "type": "numeric"},
+  "burner_starts":     {"path": "Diagnostika zdroje/Počet startů hořáku stupně 1", "topic": "stats/burner_starts", "type": "numeric"},
+  "heating_hours":     {"path": "Diagnostika zdroje/Provozní hodiny vytápění", "topic": "stats/heating_hours", "type": "numeric"},
+  "gas_heating_total": {"path": "Diagnostika zdroje/Plynu na vytápění", "topic": "stats/gas_heating_total_kwh", "type": "numeric"},
+  "gas_dhw_total":     {"path": "Diagnostika zdroje/Plynu na TV", "topic": "stats/gas_dhw_total_kwh", "type": "numeric"},
+  "gas_total":         {"path": "Diagnostika zdroje/Plynu celkem", "topic": "stats/gas_total_kwh", "type": "numeric"},
+  "outside_temp":      {"path": "Diagnostika spotřebičů/Venkovní teplota", "topic": "temps/outside", "type": "numeric"},
+  "outside_damped":    {"path": "Diagnostika spotřebičů/Tlumená venkovní teplota", "topic": "temps/outside_damped", "type": "numeric"},
+  "hc1_mode":          {"path": "Topný okruh 1/Druh provozu TO1", "topic": "hc1/mode", "type": "enum"},
+  "hc1_comfort":       {"path": "Topný okruh 1/Komfortní žádaná teplota TO1", "topic": "hc1/setpoint_comfort", "type": "numeric"},
+  "hc1_reduced":       {"path": "Topný okruh 1/Útlumová žádaná teplota TO1", "topic": "hc1/setpoint_reduced", "type": "numeric"},
+  "hc1_curve":         {"path": "Topný okruh 1/Strmost topné křivky TO1", "topic": "hc1/curve_slope", "type": "numeric"},
+  "hc1_flow_max":      {"path": "Topný okruh 1/Maximální žádaná teplota náběhu TO1", "topic": "hc1/flow_max", "type": "numeric"}
+ },
+ "control": {
+  "enabled": false, "dry_run": true, "datapoint": "hc1_mode", "write_type": "Enumeration", "allowed": [0, 1, 3],
+  "stable_for": 600, "hold": {"0": 7200}, "min_interval": 1800, "max_per_day": 8,
+  "fallback_after": 10800, "fallback_value": 1, "topic": "control/hc1_mode",
+  "loxone": {"miniserver": 1, "url": "", "uuid": "", "output": "R", "username": "", "password": "", "timeout": 10}
+ },
+ "legionella": {"enabled": false, "weekday": 6, "start_hour": 13, "end_hour": 17, "boost": 70, "normal": 60}
+}
