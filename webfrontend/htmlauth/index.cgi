@@ -181,6 +181,7 @@ my ($o, $c, $lx, $l) = ($cfg->{ozw672}, $cfg->{control}, $cfg->{control}{loxone}
 my $base = $cfg->{mqtt}{base_topic} || 'heating/brotje';
 
 LoxBerry::Web::lbheader('OZW2MQTT', 'https://github.com/lubosstrejcek/LoxBerry-Plugin-OZW2MQTT', '');
+binmode STDOUT, ':encoding(UTF-8)';   # our texts are Perl strings (use utf8)
 print qq{<style>.tf td{padding:4px 8px;vertical-align:top}.tf th{text-align:left;padding:4px 8px}.ok{color:#2a7}.bad{color:#c33}.hint{color:#777;font-size:0.85em}</style>\n};
 print qq{<p class="$msgcls"><b>} . esc($msg) . qq{</b></p>\n} if $msg;
 
@@ -270,4 +271,5 @@ if (open(my $lf, '<:encoding(UTF-8)', $logfile)) {
   print esc(join('', @lines));
 }
 print "</pre>\n";
+binmode STDOUT, ':raw';
 LoxBerry::Web::lbfooter();
