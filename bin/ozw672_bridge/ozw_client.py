@@ -19,6 +19,7 @@ The client re-authenticates transparently in that case.
 from __future__ import annotations
 
 import logging
+import re
 import ssl
 import urllib.parse
 from typing import Any
@@ -197,7 +198,7 @@ class OzwClient:
             self.login()
 
         last_error: dict[str, Any] | None = None
-        for attempt in range(self._retries):
+        for _attempt in range(self._retries):
             url = self._build_url(path, params)
             body = self._http_get(url)
             result = body.get("Result", {})
@@ -223,6 +224,19 @@ class OzwClient:
         return f"{self._base}{path}?{urllib.parse.urlencode(query)}"
 
     def _http_get(self, url: str) -> dict[str, Any]:
-        response = self._http.get(url, timeout=self._timeout, verify=self._verify_ssl)
-        response.raise_for_status()
-        return response.json()
+        # requests puts the full URL (with ?pwd= on login, ?SessionId= otherwise) into its exception
+        # messages – never let that reach a log
+        try:
+            response = self._http.get(url, timeout=self._timeout, verify=self._verify_ssl)
+            response.raise_for_status()
+            return response.json()
+        except (requests.RequestException, ValueError) as exc:
+            raise OzwApiError(_redact(f"{type(exc).__name__}: {exc}")) from None
+
+
+_REDACT = re.compile(r"((?:pwd|user|SessionId)=)[^&\s'\")]*", re.IGNORECASE)
+
+
+def _redact(text: str) -> str:
+    """Remove credentials and session ids from a message."""
+    return _REDACT.sub(r"\1***", text)

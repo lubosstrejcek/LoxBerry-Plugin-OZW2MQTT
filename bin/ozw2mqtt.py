@@ -11,11 +11,11 @@ CLI (used by the plugin page):  --read  one-shot read of all datapoints
 Config: $LBHOMEDIR/config/plugins/ozw2mqtt/ozw2mqtt.json (0600). MQTT and Miniserver credentials default to the
 LoxBerry settings (general.json), so no password has to be stored twice.
 """
-import datetime, json, logging, logging.handlers, os, sys, threading, time
+import datetime, json, logging, logging.handlers, os, sys, threading
 
 LBHOME = os.environ.get('LBHOMEDIR', '/opt/loxberry')
 PLUGIN = 'ozw2mqtt'
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 PCONFIG = f'{LBHOME}/config/plugins/{PLUGIN}'
 PDATA = f'{LBHOME}/data/plugins/{PLUGIN}'
 PLOG = f'{LBHOME}/log/plugins/{PLUGIN}'

@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Python syntax and lint (ruff)
+        run: |
+          python -m pip install --quiet ruff
+          ruff check --select E9,F --output-format github bin
+          python -m compileall -q bin
+      - name: Shell scripts (shellcheck)
+        run: shellcheck -S warning postinstall.sh postroot.sh preupgrade.sh uninstall/uninstall
+      - name: Plugin version matches release.cfg
+        run: |
+          v=$(sed -n 's/^VERSION=//p' plugin.cfg | head -1)
+          r=$(sed -n 's/^VERSION=//p' release.cfg | head -1)
+          echo "plugin.cfg $v, release.cfg $r"
+          test "$v" = "$r"
