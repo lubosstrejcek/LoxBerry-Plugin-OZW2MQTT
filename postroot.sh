@@ -8,7 +8,10 @@ SERVICE=/etc/systemd/system/ozw2mqtt.service
 echo "<INFO> ozw2mqtt postroot: installing systemd service"
 chmod 755 "$PBIN/ozw2mqtt.py"
 mkdir -p "$PLOGS" && chown loxberry:loxberry "$PLOGS"
-touch "$PLOGS/ozw2mqtt.log" && chown loxberry:loxberry "$PLOGS/ozw2mqtt.log"
+# The plugin writes its own log; systemd output goes to the journal. A log file left owned by root
+# (e.g. recreated by LoxBerry log maintenance through an old StandardOutput=append) made 0.1.1 crash-loop.
+for f in "$PLOGS"/ozw2mqtt.log*; do [ -e "$f" ] && chown loxberry:loxberry "$f"; done
+[ -f "$PLOGS/ozw2mqtt.log" ] && [ "$(stat -c %s "$PLOGS/ozw2mqtt.log")" -gt 10485760 ] && : > "$PLOGS/ozw2mqtt.log"
 
 cat > "$SERVICE" <<EOT
 [Unit]
@@ -23,8 +26,8 @@ Group=loxberry
 Environment=PYTHONUNBUFFERED=1
 Environment=LBHOMEDIR=$LBHOMEDIR
 ExecStart=/usr/bin/python3 $PBIN/ozw2mqtt.py
-StandardOutput=append:$PLOGS/ozw2mqtt.log
-StandardError=append:$PLOGS/ozw2mqtt.log
+StandardOutput=journal
+StandardError=journal
 Restart=always
 RestartSec=10
 

@@ -141,10 +141,14 @@ def setup_logging(cfg, to_file=True):
     root.handlers[:] = []
     root.setLevel(level)
     fmt = logging.Formatter('%(asctime)s %(levelname)s %(name)s: %(message)s')
+    h = None
     if to_file:
-        os.makedirs(PLOG, exist_ok=True)
-        h = logging.handlers.RotatingFileHandler(f'{PLOG}/{PLUGIN}.log', maxBytes=5 * 1024 * 1024, backupCount=2, encoding='utf-8')
-    else:
+        try:
+            os.makedirs(PLOG, exist_ok=True)
+            h = logging.handlers.RotatingFileHandler(f'{PLOG}/{PLUGIN}.log', maxBytes=5 * 1024 * 1024, backupCount=2, encoding='utf-8')
+        except OSError as e:   # e.g. log file owned by root – never let logging stop the bridge
+            print(f'ozw2mqtt: cannot write {PLOG}/{PLUGIN}.log ({e}); logging to stderr', file=sys.stderr)
+    if h is None:
         h = logging.StreamHandler(sys.stdout)
     h.setFormatter(fmt)
     root.addHandler(h)
