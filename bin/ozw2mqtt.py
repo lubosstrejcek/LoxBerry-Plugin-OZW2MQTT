@@ -3,7 +3,8 @@
 
 Service mode (systemd): polls the configured OZW672 datapoints and publishes them retained to MQTT; optionally
 writes the heating circuit operating mode that a Loxone block asks for (rate-limited, with fallback) and runs a
-weekly legionella boost by raising the maximum flow temperature for a few hours.
+weekly legionella boost by raising the maximum flow temperature for a few hours, and a hot-water guard that raises it
+while a Loxone tank sensor reads too cold (so the boiler can run at a lower, condensing temperature otherwise).
 
 CLI (used by the plugin page):  --read  one-shot read of all datapoints
                                 --discover  list every datapoint of the OZW menu tree
@@ -11,11 +12,11 @@ CLI (used by the plugin page):  --read  one-shot read of all datapoints
 Config: $LBHOMEDIR/config/plugins/ozw2mqtt/ozw2mqtt.json (0600). MQTT and Miniserver credentials default to the
 LoxBerry settings (general.json), so no password has to be stored twice.
 """
-import datetime, json, logging, logging.handlers, os, sys, threading
+import datetime, json, logging, logging.handlers, os, re, sys, threading, time
 
 LBHOME = os.environ.get('LBHOMEDIR', '/opt/loxberry')
 PLUGIN = 'ozw2mqtt'
-VERSION = '0.1.1'
+VERSION = '0.1.3'
 PCONFIG = f'{LBHOME}/config/plugins/{PLUGIN}'
 PDATA = f'{LBHOME}/data/plugins/{PLUGIN}'
 PLOG = f'{LBHOME}/log/plugins/{PLUGIN}'
@@ -88,16 +89,93 @@ def _value(data):
     return float(str(d.get('Value')).strip())
 
 
+def miniserver_conn(no=1):
+    """URL and login of a Miniserver from the LoxBerry settings."""
+    ms = general().get('Miniserver', {}).get(str(no), {})
+    tr = ms.get('Transport') or ('https' if str(ms.get('Preferhttps')) == '1' else 'http')
+    port = ms.get('Porthttps') if tr == 'https' else ms.get('Port')
+    dflt = '443' if tr == 'https' else '80'
+    url = f"{tr}://{ms.get('Ipaddress', '')}" + (f':{port}' if port and str(port) != dflt else '')
+    return url, ms.get('Admin_raw', ''), ms.get('Pass_raw', '')
+
+
+def loxone_state(no, uuid, timeout=10):
+    """Value of a Loxone object (e.g. a 1-Wire temperature) via jdev/sps/io/<uuid>/state, as float."""
+    import requests, urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    url, user, pw = miniserver_conn(no)
+    r = requests.get(f"{url}/jdev/sps/io/{uuid}/state", auth=(user, pw), timeout=timeout, verify=False)
+    r.raise_for_status()
+    ll = r.json().get('LL', {})
+    if str(ll.get('Code')) != '200':
+        raise ValueError(f"Loxone answered {ll.get('Code')}")
+    m = re.search(r'-?\d+(?:\.\d+)?', str(ll.get('value', '')))
+    if not m:
+        raise ValueError(f"no number in {ll.get('value')!r}")
+    return float(m.group())
+
+
+def dhw_decide(D, temp, st, now_ts):
+    """Hot-water guard with hysteresis: boost below `low`, back to normal at `high`. State changes are limited to
+    max_per_day and spaced min_interval apart; an unreadable sensor always boosts (fail warm). Returns (boost, why)."""
+    low, high = float(D.get('low', 43)), float(D.get('high', 48))
+    min_iv, max_day = int(D.get('min_interval', 7200)), int(D.get('max_per_day', 6))
+    cur = bool(st.get('boost'))
+    changes = [t for t in st.get('changes', []) if now_ts - t < 86400]
+    st['changes'] = changes
+    if temp is None:
+        want, why = True, 'sensor unreadable'
+    elif cur:
+        want, why = temp < high, f'{temp:g} °C, boost until {high:g}'
+    else:
+        want, why = temp < low, f'{temp:g} °C, boost below {low:g}'
+    if want != cur and temp is not None:
+        if changes and now_ts - changes[-1] < min_iv:
+            return cur, why + ' (held: min interval)'
+        if len(changes) >= max_day:
+            return cur, why + ' (held: max per day)'
+    if want != cur:
+        changes.append(now_ts)
+    st['boost'] = want
+    return want, why
+
+
 def legionella_step(cfg, now=None):
-    """Raise the max flow temperature during the weekly window, keep the normal value otherwise.
-    Writes only when the boiler value differs (two writes a week). Returns a one-line result."""
+    """Raise the max flow temperature during the weekly window; outside it use the hot-water guard value while the
+    Loxone tank sensor is too cold, otherwise the normal value. Writes only when the boiler value differs.
+    Returns a one-line result."""
     L = cfg.get('legionella') or {}
-    if not L.get('enabled'):
+    D = cfg.get('dhw') or {}
+    if not L.get('enabled') and not D.get('enabled'):
         return 'disabled'
     now = now or datetime.datetime.now()
     boost, normal = float(L.get('boost', 70)), float(L.get('normal', 60))
-    inside = now.weekday() == int(L.get('weekday', 6)) and int(L.get('start_hour', 13)) <= now.hour < int(L.get('end_hour', 17))
-    want = boost if inside else normal
+    inside = bool(L.get('enabled')) and now.weekday() == int(L.get('weekday', 6)) \
+        and int(L.get('start_hour', 13)) <= now.hour < int(L.get('end_hour', 17))
+    want, mode = (boost, 'boost') if inside else (normal, 'normal')
+    dhw_note = ''
+    if D.get('enabled') and D.get('uuid'):
+        try:
+            temp = loxone_state(D.get('miniserver', 1), D['uuid'])
+        except Exception as exc:  # noqa: BLE001
+            temp = None
+            log.warning('hot-water guard: cannot read Loxone %s: %s', D['uuid'], exc)
+        sfile = f'{PDATA}/dhw_state.json'
+        try:
+            with open(sfile, encoding='utf-8') as f:
+                st = json.load(f)
+        except Exception:
+            st = {}
+        dboost, why = dhw_decide(D, temp, st, int(time.time()))
+        st.update(time=now.strftime('%Y-%m-%d %H:%M:%S'), temp=temp, why=why)
+        try:
+            with open(sfile, 'w', encoding='utf-8') as f:
+                json.dump(st, f)
+        except OSError:
+            pass
+        dhw_note = f'; hot water {why}' + (' -> guard' if dboost else '')
+        if dboost and not inside:
+            want, mode = max(float(D.get('value', 60)), normal), 'hot-water guard'
     path = ((cfg.get('datapoints') or {}).get('hc1_flow_max') or {}).get('path') or FLOW_MAX_PATH
     c = ozw_client(cfg)
     c.login()
@@ -107,12 +185,13 @@ def legionella_step(cfg, now=None):
     else:
         cur = _value(c.read_datapoint(dp))
         if abs(cur - want) < 0.5:
-            res = f'ok {cur:g} °C ({"boost" if inside else "normal"})'
+            res = f'ok {cur:g} °C ({mode}){dhw_note}'
         else:
             c.set_write_allowlist({dp})
             r = c.write_datapoint(dp, 'Numeric', str(int(want)))
             c.set_write_allowlist(set())
-            res = f'max flow {cur:g} -> {want:g} °C, success {r.get("Result", {}).get("Success")}, read back {_value(c.read_datapoint(dp)):g}'
+            res = f'max flow {cur:g} -> {want:g} °C ({mode}), success {r.get("Result", {}).get("Success")}, ' \
+                  f'read back {_value(c.read_datapoint(dp)):g}{dhw_note}'
     st = {'time': now.strftime('%Y-%m-%d %H:%M:%S'), 'result': res}
     try:
         with open(f'{PDATA}/legionella.json', 'w', encoding='utf-8') as f:
@@ -124,6 +203,7 @@ def legionella_step(cfg, now=None):
 
 def legionella_loop(stop):
     while not stop.is_set():
+        cfg = {}
         try:
             cfg = load_cfg()
             res = legionella_step(cfg)
@@ -131,7 +211,7 @@ def legionella_loop(stop):
                 log.info('legionella: %s', res)
         except Exception as exc:  # noqa: BLE001 – never stop the bridge
             log.warning('legionella: %s', exc)
-        stop.wait(1800)
+        stop.wait(600 if (cfg.get('dhw') or {}).get('enabled') else 1800)
 
 
 # --- service ------------------------------------------------------------------------------------------------------

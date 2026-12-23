@@ -32,7 +32,7 @@ my %T = (
           c_hold => 'Protection only after (s) without demand', c_min => 'Min. time between writes (s)', c_max => 'Max. writes per day',
           c_fb => 'Fallback after (s) without Loxone', c_fbv => 'Fallback mode', leg => 'Legionella boost',
           l_en => 'Raise the max. flow temperature once a week', l_day => 'Day', l_from => 'From (h)', l_to => 'To (h)',
-          l_boost => 'Boost (°C)', l_normal => 'Normal (°C)', l_last => 'Last check',
+          l_boost => 'Boost (°C)', l_normal => 'Normal (°C)', l_last => 'Last check', dhw => 'Hot-water guard', d_en => 'Raise the max. flow temperature while the tank sensor is too cold', d_ms => 'Miniserver (LoxBerry number)', d_uuid => 'UUID of the Loxone temperature', d_low => 'Raise below (°C)', d_high => 'Back to normal from (°C)', d_value => 'Raised value (°C)', d_min => 'Min. time between changes (s)', d_max => 'Max. changes per day', d_hint => 'Unreadable sensor = raised value. The weekly legionella window takes precedence.',
           days => ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
           dps => 'Datapoints (JSON)', dps_hint => '"key": {"path": "<menu>/<datapoint>", "topic": "...", "type": "numeric|enum|code|text"} – paths as in the OZW menu (use Discover).',
           badjson => 'Datapoints are not valid JSON – not saved.', save => 'Save',
@@ -53,7 +53,7 @@ my %T = (
           c_hold => 'Schutz erst nach (s) ohne Bedarf', c_min => 'Min. Abstand zwischen Schreibvorgängen (s)', c_max => 'Max. Schreibvorgänge pro Tag',
           c_fb => 'Rückfall nach (s) ohne Loxone', c_fbv => 'Rückfall-Betriebsart', leg => 'Legionellenschaltung',
           l_en => 'Einmal pro Woche die max. Vorlauftemperatur anheben', l_day => 'Tag', l_from => 'Von (h)', l_to => 'Bis (h)',
-          l_boost => 'Anhebung (°C)', l_normal => 'Normal (°C)', l_last => 'Letzte Prüfung',
+          l_boost => 'Anhebung (°C)', l_normal => 'Normal (°C)', l_last => 'Letzte Prüfung', dhw => 'Warmwasser-Schutz', d_en => 'Max. Vorlauftemperatur anheben, solange der Speicherfühler zu kalt ist', d_ms => 'Miniserver (LoxBerry-Nummer)', d_uuid => 'UUID der Loxone-Temperatur', d_low => 'Anheben unter (°C)', d_high => 'Zurück auf normal ab (°C)', d_value => 'Angehobener Wert (°C)', d_min => 'Min. Abstand zwischen Wechseln (s)', d_max => 'Max. Wechsel pro Tag', d_hint => 'Fühler nicht lesbar = angehobener Wert. Das Legionellenfenster hat Vorrang.',
           days => ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],
           dps => 'Datenpunkte (JSON)', dps_hint => '"key": {"path": "<Menü>/<Datenpunkt>", "topic": "...", "type": "numeric|enum|code|text"} – Pfade wie im OZW-Menü (Suche nutzen).',
           badjson => 'Datenpunkte sind kein gültiges JSON – nicht gespeichert.', save => 'Speichern',
@@ -74,7 +74,7 @@ my %T = (
           c_hold => 'Ochranný až po (s) bez požadavku', c_min => 'Min. odstup zápisů (s)', c_max => 'Max. zápisů za den',
           c_fb => 'Záložní režim po (s) bez Loxone', c_fbv => 'Záložní druh provozu', leg => 'Ochrana proti legionele',
           l_en => 'Jednou týdně zvýšit max. teplotu náběhu', l_day => 'Den', l_from => 'Od (h)', l_to => 'Do (h)',
-          l_boost => 'Zvýšení (°C)', l_normal => 'Normálně (°C)', l_last => 'Poslední kontrola',
+          l_boost => 'Zvýšení (°C)', l_normal => 'Normálně (°C)', l_last => 'Poslední kontrola', dhw => 'Pojistka teplé vody', d_en => 'Zvýšit max. teplotu náběhu, dokud je čidlo v nádrži studené', d_ms => 'Miniserver (číslo v LoxBerry)', d_uuid => 'UUID teploty v Loxone', d_low => 'Zvýšit pod (°C)', d_high => 'Zpět na normál od (°C)', d_value => 'Zvýšená hodnota (°C)', d_min => 'Min. doba mezi změnami (s)', d_max => 'Max. změn za den', d_hint => 'Nečitelné čidlo = zvýšená hodnota. Týdenní okno legionely má přednost.',
           days => ['pondělí','úterý','středa','čtvrtek','pátek','sobota','neděle'],
           dps => 'Datové body (JSON)', dps_hint => '"klíč": {"path": "<menu>/<datový bod>", "topic": "...", "type": "numeric|enum|code|text"} – cesty jako v menu OZW (použij Vyhledat).',
           badjson => 'Datové body nejsou platný JSON – neuloženo.', save => 'Uložit',
@@ -112,7 +112,7 @@ sub run_daemon {
 sub num { my ($v, $min, $max, $def) = @_; $v = $def unless defined $v && $v =~ /^-?\d+(\.\d+)?$/; $v = $min if $v < $min; $v = $max if $v > $max; return $v + 0; }
 
 my $cfg = read_json($cfgfile);
-$cfg->{$_} ||= {} for qw(ozw672 mqtt poll control legionella datapoints);
+$cfg->{$_} ||= {} for qw(ozw672 mqtt poll control legionella dhw datapoints);
 $cfg->{control}{loxone} ||= {};
 my ($msg, $msgcls, $toolout) = ('', 'ok', '');
 my $action = ($cgi->request_method // '') eq 'POST' ? ($cgi->param('action') // '') : '';
@@ -157,6 +157,11 @@ if ($action eq 'save') {
     $new{legionella} = { enabled => ($cgi->param('l_en') ? JSON::true : JSON::false), weekday => num($p->('l_day'), 0, 6, 6),
                          start_hour => num($p->('l_from'), 0, 23, 13), end_hour => num($p->('l_to'), 1, 24, 17),
                          boost => num($p->('l_boost'), 40, 85, 70), normal => num($p->('l_normal'), 30, 85, 60) };
+    (my $duuid = $p->('d_uuid')) =~ s/[^0-9a-fA-F\-]//g;
+    $new{dhw} = { %{ $cfg->{dhw} }, enabled => ($cgi->param('d_en') ? JSON::true : JSON::false), miniserver => num($p->('d_ms'), 1, 9, 1),
+                  uuid => $duuid, low => num($p->('d_low'), 20, 80, 43), high => num($p->('d_high'), 20, 85, 48),
+                  value => num($p->('d_value'), 30, 85, 60), min_interval => num($p->('d_min'), 0, 86400, 7200),
+                  max_per_day => num($p->('d_max'), 1, 48, 6) };
     my $tmp = "$cfgfile.tmp";
     if (open(my $fh, '>:raw', $tmp)) {
       print $fh JSON->new->pretty->canonical->encode(\%new);
@@ -177,7 +182,7 @@ if ($action eq 'save') {
 
 my $st  = read_json($state);
 my $leg = read_json($legfile);
-my ($o, $c, $lx, $l) = ($cfg->{ozw672}, $cfg->{control}, $cfg->{control}{loxone}, $cfg->{legionella});
+my ($o, $c, $lx, $l, $d) = ($cfg->{ozw672}, $cfg->{control}, $cfg->{control}{loxone}, $cfg->{legionella}, $cfg->{dhw});
 my $base = $cfg->{mqtt}{base_topic} || 'heating/brotje';
 
 LoxBerry::Web::lbheader('OZW2MQTT', 'https://github.com/lubosstrejcek/LoxBerry-Plugin-OZW2MQTT', '');
@@ -253,6 +258,16 @@ print '<h2>' . esc($t->{settings}) . qq{</h2>
 . $row->($t->{l_to}, $in->('l_to', $l->{end_hour} // 17, 3))
 . $row->($t->{l_boost}, $in->('l_boost', $l->{boost} // 70, 4))
 . $row->($t->{l_normal}, $in->('l_normal', $l->{normal} // 60, 4))
+. qq{</table>
+<h2>} . esc($t->{dhw}) . qq{</h2><p class="hint">} . esc($t->{d_hint}) . qq{</p><table class="tf">}
+. $row->($t->{d_en}, qq{<input type="checkbox" name="d_en" value="1"} . $chk->($d->{enabled}) . ' data-role="none">')
+. $row->($t->{d_ms}, $in->('d_ms', $d->{miniserver} // 1, 3))
+. $row->($t->{d_uuid}, $in->('d_uuid', $d->{uuid}, 40))
+. $row->($t->{d_low}, $in->('d_low', $d->{low} // 43, 4))
+. $row->($t->{d_high}, $in->('d_high', $d->{high} // 48, 4))
+. $row->($t->{d_value}, $in->('d_value', $d->{value} // 60, 4))
+. $row->($t->{d_min}, $in->('d_min', $d->{min_interval} // 7200, 7))
+. $row->($t->{d_max}, $in->('d_max', $d->{max_per_day} // 6, 4))
 . qq{</table>
 <h2>} . esc($t->{dps}) . qq{</h2><p class="hint">} . esc($t->{dps_hint}) . qq{</p>
 <textarea name="datapoints" rows="16" style="width:100%;font-family:monospace;font-size:0.85em" data-role="none">} . esc($dps) . qq{</textarea>
