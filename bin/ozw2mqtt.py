@@ -5,6 +5,8 @@ Service mode (systemd): polls the configured OZW672 datapoints and publishes the
 writes the heating circuit operating mode that a Loxone block asks for (rate-limited, with fallback) and runs a
 weekly legionella boost by raising the maximum flow temperature for a few hours, and a hot-water guard that raises it
 while a Loxone tank sensor reads too cold (so the boiler can run at a lower, condensing temperature otherwise).
+The max flow temperature is only a ceiling: in mild weather the heating curve asks for less. Optionally the comfort
+setpoint is raised too while the window or the guard is active, so the curve really reaches the raised ceiling.
 
 CLI (used by the plugin page):  --read  one-shot read of all datapoints
                                 --discover  list every datapoint of the OZW menu tree
@@ -16,7 +18,7 @@ import datetime, json, logging, logging.handlers, os, re, sys, threading, time
 
 LBHOME = os.environ.get('LBHOMEDIR', '/opt/loxberry')
 PLUGIN = 'ozw2mqtt'
-VERSION = '0.1.3'
+VERSION = '0.1.4'
 PCONFIG = f'{LBHOME}/config/plugins/{PLUGIN}'
 PDATA = f'{LBHOME}/data/plugins/{PLUGIN}'
 PLOG = f'{LBHOME}/log/plugins/{PLUGIN}'
@@ -29,6 +31,7 @@ from ozw672_bridge.ozw_client import OzwClient     # noqa: E402
 
 log = logging.getLogger(PLUGIN)
 FLOW_MAX_PATH = 'Topný okruh 1/Maximální žádaná teplota náběhu TO1'
+COMFORT_PATH = 'Topný okruh 1/Komfortní žádaná teplota TO1'
 
 
 def load_cfg():
@@ -176,10 +179,14 @@ def legionella_step(cfg, now=None):
         dhw_note = f'; hot water {why}' + (' -> guard' if dboost else '')
         if dboost and not inside:
             want, mode = max(float(D.get('value', 60)), normal), 'hot-water guard'
-    path = ((cfg.get('datapoints') or {}).get('hc1_flow_max') or {}).get('path') or FLOW_MAX_PATH
+    dps = cfg.get('datapoints') or {}
+    path = (dps.get('hc1_flow_max') or {}).get('path') or FLOW_MAX_PATH
+    C = cfg.get('comfort') or {}
+    cpath = (dps.get('hc1_comfort') or {}).get('path') or COMFORT_PATH
     c = ozw_client(cfg)
     c.login()
-    dp = c.resolve_paths([path], (cfg.get('ozw672') or {}).get('device', 'LMS15')).get(path)
+    ids = c.resolve_paths([path, cpath] if C.get('enabled') else [path], (cfg.get('ozw672') or {}).get('device', 'LMS15'))
+    dp = ids.get(path)
     if not dp:
         res = f'ERROR datapoint not found: {path}'
     else:
@@ -192,6 +199,8 @@ def legionella_step(cfg, now=None):
             c.set_write_allowlist(set())
             res = f'max flow {cur:g} -> {want:g} °C ({mode}), success {r.get("Result", {}).get("Success")}, ' \
                   f'read back {_value(c.read_datapoint(dp)):g}{dhw_note}'
+    if C.get('enabled'):
+        res += '; ' + comfort_step(c, ids.get(cpath), C, mode != 'normal')
     st = {'time': now.strftime('%Y-%m-%d %H:%M:%S'), 'result': res}
     try:
         with open(f'{PDATA}/legionella.json', 'w', encoding='utf-8') as f:
@@ -201,13 +210,30 @@ def legionella_step(cfg, now=None):
     return res
 
 
+def comfort_step(c, dp, C, raised):
+    """Comfort setpoint: the raised value while the legionella window or the hot-water guard is active, otherwise the
+    normal one. Clamped to the LMS15 range 19-35 °C; writes only when the boiler value differs."""
+    if not dp:
+        return 'ERROR comfort datapoint not found'
+    clamp = lambda v: min(35.0, max(19.0, float(v)))  # noqa: E731
+    want = clamp(C.get('raised', 28)) if raised else clamp(C.get('normal', 22))
+    cur = _value(c.read_datapoint(dp))
+    if abs(cur - want) < 0.25:
+        return f'comfort ok {cur:g} °C'
+    c.set_write_allowlist({dp})
+    r = c.write_datapoint(dp, 'Numeric', f'{want:g}')
+    c.set_write_allowlist(set())
+    return f'comfort {cur:g} -> {want:g} °C, success {r.get("Result", {}).get("Success")}, ' \
+           f'read back {_value(c.read_datapoint(dp)):g}'
+
+
 def legionella_loop(stop):
     while not stop.is_set():
         cfg = {}
         try:
             cfg = load_cfg()
             res = legionella_step(cfg)
-            if res != 'disabled' and not res.startswith('ok'):
+            if res != 'disabled' and (not res.startswith('ok') or '->' in res or 'ERROR' in res):
                 log.info('legionella: %s', res)
         except Exception as exc:  # noqa: BLE001 – never stop the bridge
             log.warning('legionella: %s', exc)

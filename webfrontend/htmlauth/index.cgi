@@ -32,7 +32,7 @@ my %T = (
           c_hold => 'Protection only after (s) without demand', c_min => 'Min. time between writes (s)', c_max => 'Max. writes per day',
           c_fb => 'Fallback after (s) without Loxone', c_fbv => 'Fallback mode', leg => 'Legionella boost',
           l_en => 'Raise the max. flow temperature once a week', l_day => 'Day', l_from => 'From (h)', l_to => 'To (h)',
-          l_boost => 'Boost (°C)', l_normal => 'Normal (°C)', l_last => 'Last check', dhw => 'Hot-water guard', d_en => 'Raise the max. flow temperature while the tank sensor is too cold', d_ms => 'Miniserver (LoxBerry number)', d_uuid => 'UUID of the Loxone temperature', d_low => 'Raise below (°C)', d_high => 'Back to normal from (°C)', d_value => 'Raised value (°C)', d_min => 'Min. time between changes (s)', d_max => 'Max. changes per day', d_hint => 'Unreadable sensor = raised value. The weekly legionella window takes precedence.',
+          l_boost => 'Boost (°C)', l_normal => 'Normal (°C)', l_last => 'Last check', dhw => 'Hot-water guard', d_en => 'Raise the max. flow temperature while the tank sensor is too cold', d_ms => 'Miniserver (LoxBerry number)', d_uuid => 'UUID of the Loxone temperature', d_low => 'Raise below (°C)', d_high => 'Back to normal from (°C)', d_value => 'Raised value (°C)', d_min => 'Min. time between changes (s)', d_max => 'Max. changes per day', d_hint => 'Unreadable sensor = raised value. The weekly legionella window takes precedence.', cmf => 'Comfort setpoint during boost', k_en => 'Raise the comfort setpoint TO1 while the legionella window or the hot-water guard is active', k_normal => 'Normal (°C)', k_raised => 'Raised (°C)', k_hint => 'The max. flow temperature is only a ceiling; in mild weather the heating curve asks for less. A higher comfort setpoint shifts the curve up so the ceiling is reached. Range 19-35 °C. The normal value overwrites manual changes.',
           days => ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
           dps => 'Datapoints (JSON)', dps_hint => '"key": {"path": "<menu>/<datapoint>", "topic": "...", "type": "numeric|enum|code|text"} – paths as in the OZW menu (use Discover).',
           badjson => 'Datapoints are not valid JSON – not saved.', save => 'Save',
@@ -53,7 +53,7 @@ my %T = (
           c_hold => 'Schutz erst nach (s) ohne Bedarf', c_min => 'Min. Abstand zwischen Schreibvorgängen (s)', c_max => 'Max. Schreibvorgänge pro Tag',
           c_fb => 'Rückfall nach (s) ohne Loxone', c_fbv => 'Rückfall-Betriebsart', leg => 'Legionellenschaltung',
           l_en => 'Einmal pro Woche die max. Vorlauftemperatur anheben', l_day => 'Tag', l_from => 'Von (h)', l_to => 'Bis (h)',
-          l_boost => 'Anhebung (°C)', l_normal => 'Normal (°C)', l_last => 'Letzte Prüfung', dhw => 'Warmwasser-Schutz', d_en => 'Max. Vorlauftemperatur anheben, solange der Speicherfühler zu kalt ist', d_ms => 'Miniserver (LoxBerry-Nummer)', d_uuid => 'UUID der Loxone-Temperatur', d_low => 'Anheben unter (°C)', d_high => 'Zurück auf normal ab (°C)', d_value => 'Angehobener Wert (°C)', d_min => 'Min. Abstand zwischen Wechseln (s)', d_max => 'Max. Wechsel pro Tag', d_hint => 'Fühler nicht lesbar = angehobener Wert. Das Legionellenfenster hat Vorrang.',
+          l_boost => 'Anhebung (°C)', l_normal => 'Normal (°C)', l_last => 'Letzte Prüfung', dhw => 'Warmwasser-Schutz', d_en => 'Max. Vorlauftemperatur anheben, solange der Speicherfühler zu kalt ist', d_ms => 'Miniserver (LoxBerry-Nummer)', d_uuid => 'UUID der Loxone-Temperatur', d_low => 'Anheben unter (°C)', d_high => 'Zurück auf normal ab (°C)', d_value => 'Angehobener Wert (°C)', d_min => 'Min. Abstand zwischen Wechseln (s)', d_max => 'Max. Wechsel pro Tag', d_hint => 'Fühler nicht lesbar = angehobener Wert. Das Legionellenfenster hat Vorrang.', cmf => 'Komfortsollwert während der Anhebung', k_en => 'Komfortsollwert HK1 anheben, solange das Legionellenfenster oder der Warmwasser-Schutz aktiv ist', k_normal => 'Normal (°C)', k_raised => 'Angehoben (°C)', k_hint => 'Die max. Vorlauftemperatur ist nur eine Obergrenze; bei mildem Wetter fordert die Heizkurve weniger. Ein höherer Komfortsollwert verschiebt die Kurve nach oben. Bereich 19-35 °C. Der Normalwert überschreibt manuelle Änderungen.',
           days => ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'],
           dps => 'Datenpunkte (JSON)', dps_hint => '"key": {"path": "<Menü>/<Datenpunkt>", "topic": "...", "type": "numeric|enum|code|text"} – Pfade wie im OZW-Menü (Suche nutzen).',
           badjson => 'Datenpunkte sind kein gültiges JSON – nicht gespeichert.', save => 'Speichern',
@@ -74,7 +74,7 @@ my %T = (
           c_hold => 'Ochranný až po (s) bez požadavku', c_min => 'Min. odstup zápisů (s)', c_max => 'Max. zápisů za den',
           c_fb => 'Záložní režim po (s) bez Loxone', c_fbv => 'Záložní druh provozu', leg => 'Ochrana proti legionele',
           l_en => 'Jednou týdně zvýšit max. teplotu náběhu', l_day => 'Den', l_from => 'Od (h)', l_to => 'Do (h)',
-          l_boost => 'Zvýšení (°C)', l_normal => 'Normálně (°C)', l_last => 'Poslední kontrola', dhw => 'Pojistka teplé vody', d_en => 'Zvýšit max. teplotu náběhu, dokud je čidlo v nádrži studené', d_ms => 'Miniserver (číslo v LoxBerry)', d_uuid => 'UUID teploty v Loxone', d_low => 'Zvýšit pod (°C)', d_high => 'Zpět na normál od (°C)', d_value => 'Zvýšená hodnota (°C)', d_min => 'Min. doba mezi změnami (s)', d_max => 'Max. změn za den', d_hint => 'Nečitelné čidlo = zvýšená hodnota. Týdenní okno legionely má přednost.',
+          l_boost => 'Zvýšení (°C)', l_normal => 'Normálně (°C)', l_last => 'Poslední kontrola', dhw => 'Pojistka teplé vody', d_en => 'Zvýšit max. teplotu náběhu, dokud je čidlo v nádrži studené', d_ms => 'Miniserver (číslo v LoxBerry)', d_uuid => 'UUID teploty v Loxone', d_low => 'Zvýšit pod (°C)', d_high => 'Zpět na normál od (°C)', d_value => 'Zvýšená hodnota (°C)', d_min => 'Min. doba mezi změnami (s)', d_max => 'Max. změn za den', d_hint => 'Nečitelné čidlo = zvýšená hodnota. Týdenní okno legionely má přednost.', cmf => 'Komfortní teplota při zvýšení', k_en => 'Zvýšit komfortní žádanou TO1, dokud běží okno legionely nebo pojistka teplé vody', k_normal => 'Normálně (°C)', k_raised => 'Zvýšená (°C)', k_hint => 'Max. teplota náběhu je jen strop, v mírném počasí chce křivka méně. Vyšší komfortní žádaná posune křivku nahoru, aby strop dosáhla. Rozsah 19–35 °C. Normální hodnota přepíše ruční změnu.',
           days => ['pondělí','úterý','středa','čtvrtek','pátek','sobota','neděle'],
           dps => 'Datové body (JSON)', dps_hint => '"klíč": {"path": "<menu>/<datový bod>", "topic": "...", "type": "numeric|enum|code|text"} – cesty jako v menu OZW (použij Vyhledat).',
           badjson => 'Datové body nejsou platný JSON – neuloženo.', save => 'Uložit',
@@ -112,7 +112,7 @@ sub run_daemon {
 sub num { my ($v, $min, $max, $def) = @_; $v = $def unless defined $v && $v =~ /^-?\d+(\.\d+)?$/; $v = $min if $v < $min; $v = $max if $v > $max; return $v + 0; }
 
 my $cfg = read_json($cfgfile);
-$cfg->{$_} ||= {} for qw(ozw672 mqtt poll control legionella dhw datapoints);
+$cfg->{$_} ||= {} for qw(ozw672 mqtt poll control legionella dhw comfort datapoints);
 $cfg->{control}{loxone} ||= {};
 my ($msg, $msgcls, $toolout) = ('', 'ok', '');
 my $action = ($cgi->request_method // '') eq 'POST' ? ($cgi->param('action') // '') : '';
@@ -162,6 +162,8 @@ if ($action eq 'save') {
                   uuid => $duuid, low => num($p->('d_low'), 20, 80, 43), high => num($p->('d_high'), 20, 85, 48),
                   value => num($p->('d_value'), 30, 85, 60), min_interval => num($p->('d_min'), 0, 86400, 7200),
                   max_per_day => num($p->('d_max'), 1, 48, 6) };
+    $new{comfort} = { %{ $cfg->{comfort} }, enabled => ($cgi->param('k_en') ? JSON::true : JSON::false),
+                      normal => num($p->('k_normal'), 19, 35, 22), raised => num($p->('k_raised'), 19, 35, 28) };
     my $tmp = "$cfgfile.tmp";
     if (open(my $fh, '>:raw', $tmp)) {
       print $fh JSON->new->pretty->canonical->encode(\%new);
@@ -182,7 +184,7 @@ if ($action eq 'save') {
 
 my $st  = read_json($state);
 my $leg = read_json($legfile);
-my ($o, $c, $lx, $l, $d) = ($cfg->{ozw672}, $cfg->{control}, $cfg->{control}{loxone}, $cfg->{legionella}, $cfg->{dhw});
+my ($o, $c, $lx, $l, $d, $k) = ($cfg->{ozw672}, $cfg->{control}, $cfg->{control}{loxone}, $cfg->{legionella}, $cfg->{dhw}, $cfg->{comfort});
 my $base = $cfg->{mqtt}{base_topic} || 'heating/brotje';
 
 LoxBerry::Web::lbheader('OZW2MQTT', 'https://github.com/lubosstrejcek/LoxBerry-Plugin-OZW2MQTT', '');
@@ -268,6 +270,11 @@ print '<h2>' . esc($t->{settings}) . qq{</h2>
 . $row->($t->{d_value}, $in->('d_value', $d->{value} // 60, 4))
 . $row->($t->{d_min}, $in->('d_min', $d->{min_interval} // 7200, 7))
 . $row->($t->{d_max}, $in->('d_max', $d->{max_per_day} // 6, 4))
+. qq{</table>
+<h2>} . esc($t->{cmf}) . qq{</h2><p class="hint">} . esc($t->{k_hint}) . qq{</p><table class="tf">}
+. $row->($t->{k_en}, qq{<input type="checkbox" name="k_en" value="1"} . $chk->($k->{enabled}) . ' data-role="none">')
+. $row->($t->{k_normal}, $in->('k_normal', $k->{normal} // 22, 4))
+. $row->($t->{k_raised}, $in->('k_raised', $k->{raised} // 28, 4))
 . qq{</table>
 <h2>} . esc($t->{dps}) . qq{</h2><p class="hint">} . esc($t->{dps_hint}) . qq{</p>
 <textarea name="datapoints" rows="16" style="width:100%;font-family:monospace;font-size:0.85em" data-role="none">} . esc($dps) . qq{</textarea>
