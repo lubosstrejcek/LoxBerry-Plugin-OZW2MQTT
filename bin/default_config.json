@@ -38,6 +38,6 @@
   "loxone": {"miniserver": 1, "url": "", "uuid": "", "output": "R", "username": "", "password": "", "timeout": 10}
  },
  "legionella": {"enabled": false, "weekday": 6, "start_hour": 13, "end_hour": 17, "boost": 70, "normal": 60},
- "dhw": {"enabled": false, "miniserver": 1, "uuid": "", "low": 43, "high": 48, "value": 60, "min_interval": 7200, "max_per_day": 6, "min_flow": false, "min_normal": 25, "min_raised": 60},
+ "dhw": {"enabled": false, "miniserver": 1, "uuid": "", "low": 43, "high": 48, "value": 60, "min_interval": 7200, "max_per_day": 6, "min_flow": false, "min_normal": 25, "min_raised": 60, "tank_uuid": "", "tank_on": 55, "tank_off": 59},
  "comfort": {"enabled": false, "normal": 22, "raised": 28, "on_guard": true}
 }

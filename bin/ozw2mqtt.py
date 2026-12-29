@@ -19,7 +19,7 @@ import datetime, json, logging, logging.handlers, os, re, sys, threading, time
 
 LBHOME = os.environ.get('LBHOMEDIR', '/opt/loxberry')
 PLUGIN = 'ozw2mqtt'
-VERSION = '0.1.5'
+VERSION = '0.1.6'
 PCONFIG = f'{LBHOME}/config/plugins/{PLUGIN}'
 PDATA = f'{LBHOME}/data/plugins/{PLUGIN}'
 PLOG = f'{LBHOME}/log/plugins/{PLUGIN}'
@@ -145,6 +145,23 @@ def dhw_decide(D, temp, st, now_ts):
     return want, why
 
 
+def tank_gate(D, st, dboost, why):
+    """The boiler only heats the heating (buffer) tank; the hot-water tank is charged from it by a pump. So a cold
+    hot-water tank raises the flow temperature only while the heating tank top is not hot enough: on below
+    tank_on, off from tank_off (hysteresis in st['tank_charge']). An unreadable tank sensor leaves the guard as is."""
+    try:
+        top = loxone_state(D.get('miniserver', 1), D['tank_uuid'])
+    except Exception as exc:  # noqa: BLE001
+        log.warning('hot-water guard: cannot read heating tank %s: %s', D['tank_uuid'], exc)
+        return dboost, why + '; heating tank unreadable'
+    on, off = float(D.get('tank_on', 55)), float(D.get('tank_off', 59))
+    charging = top < (off if st.get('tank_charge') else on)
+    st['tank_charge'], st['tank_top'] = charging, top
+    if charging:
+        return True, why + f'; heating tank {top:g} °C, charge until {off:g}'
+    return False, why + f'; heating tank {top:g} °C hot, pump has to move it'
+
+
 def legionella_step(cfg, now=None):
     """Raise the max flow temperature during the weekly window; outside it use the hot-water guard value while the
     Loxone tank sensor is too cold, otherwise the normal value. Writes only when the boiler value differs.
@@ -172,6 +189,8 @@ def legionella_step(cfg, now=None):
         except Exception:
             st = {}
         dboost, why = dhw_decide(D, temp, st, int(time.time()))
+        if dboost and D.get('tank_uuid'):
+            dboost, why = tank_gate(D, st, dboost, why)
         st.update(time=now.strftime('%Y-%m-%d %H:%M:%S'), temp=temp, why=why)
         try:
             with open(sfile, 'w', encoding='utf-8') as f:
