@@ -5,8 +5,9 @@ Service mode (systemd): polls the configured OZW672 datapoints and publishes the
 writes the heating circuit operating mode that a Loxone block asks for (rate-limited, with fallback) and runs a
 weekly legionella boost by raising the maximum flow temperature for a few hours, and a hot-water guard that raises it
 while a Loxone tank sensor reads too cold (so the boiler can run at a lower, condensing temperature otherwise).
-The max flow temperature is only a ceiling: in mild weather the heating curve asks for less. Optionally the comfort
-setpoint is raised too while the window or the guard is active, so the curve really reaches the raised ceiling.
+The max flow temperature is only a ceiling: in mild weather the heating curve asks for less. So the guard can also
+raise the minimum flow temperature (a floor the curve cannot go below, max. 60 °C on the LMS15), and the comfort
+setpoint can be raised while the window (and optionally the guard) is active, so the curve reaches the ceiling.
 
 CLI (used by the plugin page):  --read  one-shot read of all datapoints
                                 --discover  list every datapoint of the OZW menu tree
@@ -18,7 +19,7 @@ import datetime, json, logging, logging.handlers, os, re, sys, threading, time
 
 LBHOME = os.environ.get('LBHOMEDIR', '/opt/loxberry')
 PLUGIN = 'ozw2mqtt'
-VERSION = '0.1.4'
+VERSION = '0.1.5'
 PCONFIG = f'{LBHOME}/config/plugins/{PLUGIN}'
 PDATA = f'{LBHOME}/data/plugins/{PLUGIN}'
 PLOG = f'{LBHOME}/log/plugins/{PLUGIN}'
@@ -32,6 +33,7 @@ from ozw672_bridge.ozw_client import OzwClient     # noqa: E402
 log = logging.getLogger(PLUGIN)
 FLOW_MAX_PATH = 'Topný okruh 1/Maximální žádaná teplota náběhu TO1'
 COMFORT_PATH = 'Topný okruh 1/Komfortní žádaná teplota TO1'
+FLOW_MIN_PATH = 'Topný okruh 1/Minimální žádaná teplota náběhu TO1'
 
 
 def load_cfg():
@@ -183,24 +185,37 @@ def legionella_step(cfg, now=None):
     path = (dps.get('hc1_flow_max') or {}).get('path') or FLOW_MAX_PATH
     C = cfg.get('comfort') or {}
     cpath = (dps.get('hc1_comfort') or {}).get('path') or COMFORT_PATH
+    use_min = bool(D.get('enabled')) and bool(D.get('min_flow'))
+    mpath = (dps.get('hc1_flow_min') or {}).get('path') or FLOW_MIN_PATH
+    raised = mode != 'normal'
+    clamp_min = lambda v: min(60.0, max(8.0, float(v)))  # noqa: E731  (LMS15 range of the min flow setpoint)
+    min_want = clamp_min(D.get('min_raised', D.get('value', 60)) if raised else D.get('min_normal', 25))
     c = ozw_client(cfg)
     c.login()
-    ids = c.resolve_paths([path, cpath] if C.get('enabled') else [path], (cfg.get('ozw672') or {}).get('device', 'LMS15'))
+    paths = [path] + ([cpath] if C.get('enabled') else []) + ([mpath] if use_min else [])
+    ids = c.resolve_paths(paths, (cfg.get('ozw672') or {}).get('device', 'LMS15'))
     dp = ids.get(path)
     if not dp:
         res = f'ERROR datapoint not found: {path}'
     else:
-        cur = _value(c.read_datapoint(dp))
-        if abs(cur - want) < 0.5:
-            res = f'ok {cur:g} °C ({mode}){dhw_note}'
-        else:
-            c.set_write_allowlist({dp})
-            r = c.write_datapoint(dp, 'Numeric', str(int(want)))
-            c.set_write_allowlist(set())
-            res = f'max flow {cur:g} -> {want:g} °C ({mode}), success {r.get("Result", {}).get("Success")}, ' \
-                  f'read back {_value(c.read_datapoint(dp)):g}{dhw_note}'
+        steps = [('max flow', dp, want)]
+        parts = []
+        if use_min:
+            mdp = ids.get(mpath)
+            if not mdp:
+                parts.append(f'ERROR datapoint not found: {mpath}')
+            elif min_want < _value(c.read_datapoint(mdp)):
+                steps.insert(0, ('min flow', mdp, min_want))   # keep min <= max: lower the floor first
+            else:
+                steps.append(('min flow', mdp, min_want))      # ... and raise it after the ceiling
+        parts += [set_numeric(c, d, w, label) for label, d, w in steps]
+        res = '; '.join(parts)
+        if ' -> ' not in res and 'ERROR' not in res:
+            res = 'ok ' + res
+        res += f' ({mode}){dhw_note}'
     if C.get('enabled'):
-        res += '; ' + comfort_step(c, ids.get(cpath), C, mode != 'normal')
+        craise = mode == 'boost' or (mode == 'hot-water guard' and C.get('on_guard', True))
+        res += '; ' + comfort_step(c, ids.get(cpath), C, craise)
     st = {'time': now.strftime('%Y-%m-%d %H:%M:%S'), 'result': res}
     try:
         with open(f'{PDATA}/legionella.json', 'w', encoding='utf-8') as f:
@@ -210,21 +225,25 @@ def legionella_step(cfg, now=None):
     return res
 
 
-def comfort_step(c, dp, C, raised):
-    """Comfort setpoint: the raised value while the legionella window or the hot-water guard is active, otherwise the
-    normal one. Clamped to the LMS15 range 19-35 °C; writes only when the boiler value differs."""
-    if not dp:
-        return 'ERROR comfort datapoint not found'
-    clamp = lambda v: min(35.0, max(19.0, float(v)))  # noqa: E731
-    want = clamp(C.get('raised', 28)) if raised else clamp(C.get('normal', 22))
+def set_numeric(c, dp, want, label):
+    """Write a numeric datapoint only when the boiler value differs; returns a short result."""
     cur = _value(c.read_datapoint(dp))
     if abs(cur - want) < 0.25:
-        return f'comfort ok {cur:g} °C'
+        return f'{label} ok {cur:g} °C'
     c.set_write_allowlist({dp})
     r = c.write_datapoint(dp, 'Numeric', f'{want:g}')
     c.set_write_allowlist(set())
-    return f'comfort {cur:g} -> {want:g} °C, success {r.get("Result", {}).get("Success")}, ' \
+    return f'{label} {cur:g} -> {want:g} °C, success {r.get("Result", {}).get("Success")}, ' \
            f'read back {_value(c.read_datapoint(dp)):g}'
+
+
+def comfort_step(c, dp, C, raised):
+    """Comfort setpoint: the raised value while the legionella window (and, with on_guard, the hot-water guard) is
+    active, otherwise the normal one. Clamped to the LMS15 range 19-35 °C."""
+    if not dp:
+        return 'ERROR comfort datapoint not found'
+    clamp = lambda v: min(35.0, max(19.0, float(v)))  # noqa: E731
+    return set_numeric(c, dp, clamp(C.get('raised', 28)) if raised else clamp(C.get('normal', 22)), 'comfort')
 
 
 def legionella_loop(stop):
@@ -233,7 +252,7 @@ def legionella_loop(stop):
         try:
             cfg = load_cfg()
             res = legionella_step(cfg)
-            if res != 'disabled' and (not res.startswith('ok') or '->' in res or 'ERROR' in res):
+            if res != 'disabled' and ('success' in res or 'ERROR' in res):   # log writes and errors only
                 log.info('legionella: %s', res)
         except Exception as exc:  # noqa: BLE001 – never stop the bridge
             log.warning('legionella: %s', exc)

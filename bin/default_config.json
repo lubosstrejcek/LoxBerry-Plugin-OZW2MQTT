@@ -28,7 +28,8 @@
   "hc1_comfort":       {"path": "Topný okruh 1/Komfortní žádaná teplota TO1", "topic": "hc1/setpoint_comfort", "type": "numeric"},
   "hc1_reduced":       {"path": "Topný okruh 1/Útlumová žádaná teplota TO1", "topic": "hc1/setpoint_reduced", "type": "numeric"},
   "hc1_curve":         {"path": "Topný okruh 1/Strmost topné křivky TO1", "topic": "hc1/curve_slope", "type": "numeric"},
-  "hc1_flow_max":      {"path": "Topný okruh 1/Maximální žádaná teplota náběhu TO1", "topic": "hc1/flow_max", "type": "numeric"}
+  "hc1_flow_max":      {"path": "Topný okruh 1/Maximální žádaná teplota náběhu TO1", "topic": "hc1/flow_max", "type": "numeric"},
+  "hc1_flow_min":      {"path": "Topný okruh 1/Minimální žádaná teplota náběhu TO1", "topic": "hc1/flow_min", "type": "numeric"}
  },
  "control": {
   "enabled": false, "dry_run": true, "datapoint": "hc1_mode", "write_type": "Enumeration", "allowed": [0, 1, 3],
@@ -37,6 +38,6 @@
   "loxone": {"miniserver": 1, "url": "", "uuid": "", "output": "R", "username": "", "password": "", "timeout": 10}
  },
  "legionella": {"enabled": false, "weekday": 6, "start_hour": 13, "end_hour": 17, "boost": 70, "normal": 60},
- "dhw": {"enabled": false, "miniserver": 1, "uuid": "", "low": 43, "high": 48, "value": 60, "min_interval": 7200, "max_per_day": 6},
- "comfort": {"enabled": false, "normal": 22, "raised": 28}
+ "dhw": {"enabled": false, "miniserver": 1, "uuid": "", "low": 43, "high": 48, "value": 60, "min_interval": 7200, "max_per_day": 6, "min_flow": false, "min_normal": 25, "min_raised": 60},
+ "comfort": {"enabled": false, "normal": 22, "raised": 28, "on_guard": true}
 }
